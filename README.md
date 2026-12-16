@@ -8,11 +8,11 @@ Android 11 or newer.
 
 ## Build
 
-The tools live in `E:\Android` (JDK, Gradle, Android SDK), nothing is in PATH:
+Set the paths to your JDK, Gradle and Android SDK (nothing needs to be in PATH):
 
 ```powershell
-$env:JAVA_HOME='E:\Android\jdk'; $env:GRADLE_USER_HOME='E:\Android\gradle-home'
-E:\Android\gradle\bin\gradle.bat -p E:\Claude\SaiPocket :core:test :app:testDebugUnitTest :app:assembleRelease
+$env:JAVA_HOME='<path-to-jdk>'; $env:GRADLE_USER_HOME='<path-to-gradle-home>'
+<path-to-gradle>\bin\gradle.bat -p . :core:test :app:testDebugUnitTest :app:assembleRelease
 ```
 
 The APK is `app/build/outputs/apk/release/app-release.apk`. It is signed with the debug key of this PC (`%USERPROFILE%\.android\debug.keystore`):
