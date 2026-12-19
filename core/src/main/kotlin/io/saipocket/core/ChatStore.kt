@@ -22,7 +22,12 @@ data class Row(
     val toolArguments: String = "",
     /** Full paths of the files the user added to the message. */
     val attachments: List<String> = emptyList(),
+    /** The user said it aloud, and the answer is read aloud. */
+    val voice: Boolean = false,
 )
+
+/** Put before a spoken message. It stays in the history, so the start of the next request does not change and the server keeps its cache. */
+const val VOICE_MARK = "[голос]"
 
 private val IMAGE_TYPES = setOf("jpg", "jpeg", "png", "webp")
 fun isImage(path: String) = path.substringAfterLast('.', "").lowercase() in IMAGE_TYPES
@@ -73,7 +78,7 @@ private fun userMessage(row: Row, seesImages: Boolean, picture: (String) -> Stri
             else -> "[Attached picture, but this model cannot see pictures, tell the user: $path]"
         }
     }
-    val text = (listOf(row.content).filter { it.isNotBlank() } + lines).joinToString("\n")
+    val text = (listOf(if (row.voice) "$VOICE_MARK ${row.content}" else row.content).filter { it.isNotBlank() } + lines).joinToString("\n")
     if (urls.isEmpty()) return AgentLoop.message("user", text)
     return buildJsonObject {
         put("role", "user")
@@ -113,7 +118,7 @@ class ChatStore(private val folder: File) {
             Row(
                 r.str("role").orEmpty(), r.str("content").orEmpty(), r.str("reasoning").orEmpty(), r.arr("tool_calls"),
                 r.str("tool_call_id").orEmpty(), r.str("tool_name").orEmpty(), r.str("tool_arguments").orEmpty(),
-                r.arr("attachments").orEmpty().mapNotNull { it.text() },
+                r.arr("attachments").orEmpty().mapNotNull { it.text() }, r.str("voice") == "true",
             )
         }
         return Chat(id, o.str("title").orEmpty(), o.str("updated")?.toLongOrNull() ?: 0, rows)
@@ -133,6 +138,7 @@ class ChatStore(private val folder: File) {
                     if (r.toolCallId.isNotEmpty()) put("tool_call_id", r.toolCallId)
                     if (r.toolName.isNotEmpty()) put("tool_name", r.toolName)
                     if (r.toolArguments.isNotEmpty()) put("tool_arguments", r.toolArguments)
+                    if (r.voice) put("voice", true)
                     if (r.attachments.isNotEmpty()) putJsonArray("attachments") { r.attachments.forEach { add(it) } }
                 }
             }

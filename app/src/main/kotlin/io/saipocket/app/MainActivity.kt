@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -45,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -60,6 +62,22 @@ import io.saipocket.core.Row as ChatRow
 
 class MainActivity : ComponentActivity() {
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val storage = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (!allowed) openAppSettings() // refused for good, Android does not ask again: the switch is only there
+    }
+
+    private fun openAppSettings() = startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
+
+    private fun openStorageSettings(engine: Engine) = when {
+        Build.VERSION.SDK_INT >= 30 -> startActivity(Intent(ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:$packageName".toUri()))
+        engine.sharedStorage() -> openAppSettings()
+        else -> storage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as SaiApp).resumes.intValue++
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,8 +86,14 @@ class MainActivity : ComponentActivity() {
         // asked once at the first start: without it the approval call-back from the background is silent
         if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
-            App(engine) { startActivity(Intent(ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:$packageName".toUri())) }
+            App(engine) { openStorageSettings(engine) }
         }
+    }
+
+    /** The microphone never stays open behind another app. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) (application as SaiApp).voice.stop()
     }
 }
 
@@ -109,18 +133,23 @@ private fun ChatPage(engine: Engine, openChats: () -> Unit, openSetup: () -> Uni
     var problem by remember { mutableStateOf("") }
     var adding by rememberSaveable { mutableStateOf(false) }
     val connection = engine.settings.current
+    val voice = (LocalContext.current.applicationContext as SaiApp).voice
+    val talk by voice.state.collectAsState()
+    val startVoice = rememberVoiceStart(voice) { problem = it }
+    BackHandler(talk.phase != Phase.OFF) { voice.stop() }
     val picker = rememberAttachmentPicker(engine) { adding = false; problem = it }
 
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
         val limit = state.contextLimit
         val tokens = if (state.usedTokens == 0) "" else if (limit != null) "${state.usedTokens * 100L / limit}% of context" else "${state.usedTokens} tokens"
         Header(connection?.name ?: "SaiPocket", state.running, state.status.ifEmpty { tokens.ifEmpty { connection?.model.orEmpty() } }) {
-            LedButton("Chats", enabled = !state.running, onClick = openChats)
-            LedButton("Setup", enabled = !state.running, onClick = openSetup)
+            LedButton("Chats", enabled = !state.running && talk.phase == Phase.OFF, onClick = openChats)
+            LedButton("Setup", enabled = !state.running && talk.phase == Phase.OFF, onClick = openSetup)
         }
         Messages(state, Modifier.weight(1f).fillMaxWidth())
         val pending = state.pending
         if (pending != null) Approval(pending) { engine.decide(pending, it) }
+        else if (talk.phase != Phase.OFF) VoicePanel(voice, talk)
         else Column(Modifier.fillMaxWidth().plate(2).padding(horizontal = 22.dp, vertical = 14.dp)) {
             if (problem.isNotEmpty()) BasicText(problem, Modifier.padding(bottom = 8.dp), Carbon.body.copy(color = Carbon.amber))
             if (state.draftNote.isNotEmpty()) BasicText(state.draftNote, Modifier.padding(bottom = 8.dp), Carbon.mono.copy(color = Carbon.amber))
@@ -134,7 +163,10 @@ private fun ChatPage(engine: Engine, openChats: () -> Unit, openSetup: () -> Uni
                 LedButton(if (adding) "–" else "+", description = "Add a file or a picture", minWidth = 48.dp) { adding = !adding }
                 DisplayField(input, { input = it; problem = "" }, Modifier.weight(1f).padding(horizontal = 4.dp), "Task for the agent", singleLine = false)
                 if (state.running) LedButton("Stop") { engine.stop() }
-                else LedButton("Send", enabled = input.isNotBlank() || state.draft.isNotEmpty()) {
+                else if (input.isBlank() && state.draft.isEmpty()) LedButton("Voice", description = "Talk with the agent") {
+                    problem = if (connection == null || connection.model.isBlank()) "Add a server and choose a model in Setup first" else ""
+                    if (problem.isEmpty()) startVoice()
+                } else LedButton("Send") {
                     problem = engine.send(input).orEmpty()
                     if (problem.isEmpty()) input = ""
                 }

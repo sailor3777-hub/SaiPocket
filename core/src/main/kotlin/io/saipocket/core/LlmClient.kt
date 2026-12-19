@@ -83,13 +83,24 @@ class LlmClient(private val baseUrl: String, private val apiKey: String) {
         return ModelInfo((m?.int("context_length") ?: m?.int("max_model_len"))?.takeIf { it > 0 }, null)
     }
 
-    fun chatModel(model: String, temperature: Double, maxTokens: Int) = ChatModel { messages, tools, cancel, onEvent ->
-        stream(model, temperature, maxTokens, messages, tools, cancel, onEvent)
+    /** [thinking] false asks the server to answer at once; one that does not know the switch either ignores it or is asked again without it. */
+    fun chatModel(model: String, temperature: Double, maxTokens: Int, thinking: Boolean = true): ChatModel {
+        var quick = !thinking
+        return ChatModel { messages, tools, cancel, onEvent ->
+            try {
+                stream(model, temperature, maxTokens, messages, tools, quick, cancel, onEvent)
+            } catch (e: UnknownSwitch) {
+                quick = false
+                stream(model, temperature, maxTokens, messages, tools, false, cancel, onEvent)
+            }
+        }
     }
+
+    private class UnknownSwitch : Exception()
 
     private fun stream(
         model: String, temperature: Double, maxTokens: Int, messages: List<JsonObject>, tools: JsonArray?,
-        cancel: Cancellation, onEvent: (StreamEvent) -> Unit,
+        noThinking: Boolean, cancel: Cancellation, onEvent: (StreamEvent) -> Unit,
     ) {
         val body = buildJsonObject {
             put("model", model)
@@ -97,6 +108,7 @@ class LlmClient(private val baseUrl: String, private val apiKey: String) {
             put("temperature", temperature)
             if (maxTokens > 0) put("max_tokens", maxTokens)
             put("stream", true)
+            if (noThinking) putJsonObject("chat_template_kwargs") { put("enable_thinking", false) }
             putJsonObject("stream_options") { put("include_usage", true) }
             if (tools != null) {
                 put("tools", tools)
@@ -112,6 +124,7 @@ class LlmClient(private val baseUrl: String, private val apiKey: String) {
         try {
             cancel.during({ call.cancel() }) {
                 call.execute().use { r ->
+                    if (noThinking && r.code in setOf(400, 422)) throw UnknownSwitch()
                     if (!r.isSuccessful) throw LlmException(errorText(r))
                     val source = r.body.source()
                     var checkedModel = false

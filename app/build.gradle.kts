@@ -9,10 +9,10 @@ android {
     buildToolsVersion = "37.0.0"
     defaultConfig {
         applicationId = "io.saipocket.app"
-        minSdk = 30
+        minSdk = 28 // Android 9: the oldest with ImageDecoder
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 6
+        versionName = "0.5.1"
     }
     buildFeatures { compose = true }
     buildTypes {
@@ -27,9 +27,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    lint { checkOnly += setOf("NewApi", "InlinedApi") }
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.forkEvery = 1 } // Compose keeps the first test's main thread, a second one in the same process is not redrawn
+        unitTests.all { it.forkEvery = 1; it.maxParallelForks = 4 } // Compose keeps the first test's main thread, a second one in the same process is not redrawn
     }
 }
 

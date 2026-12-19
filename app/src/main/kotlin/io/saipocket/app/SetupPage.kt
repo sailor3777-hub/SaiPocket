@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,10 +71,12 @@ fun SetupPage(engine: Engine, openStorageSettings: () -> Unit, back: () -> Unit)
                     }
                 }
             }
+            VoicePlate(settings)
             SearchPlate(settings)
             OptionsPlate(settings)
+            val app = LocalContext.current.applicationContext as SaiApp
             Plate("Files", 7) {
-                val open = engine.sharedStorage()
+                val open = app.resumes.intValue >= 0 && engine.sharedStorage() // read again when the window comes back
                 BasicText(if (open) "The agent can work with all shared files on the phone." else "The agent works only in its own folder.", style = Carbon.body)
                 BasicText(engine.workspace().path, style = Carbon.mono)
                 LedButton(if (open) "Change access" else "Open all files", onClick = openStorageSettings)
@@ -156,6 +159,18 @@ private fun ServerEditor(engine: Engine, connection: Connection, isNew: Boolean,
                 done(null)
             } else sure = true
         }
+    }
+}
+
+@Composable
+private fun VoicePlate(settings: Settings) {
+    val mouth = (LocalContext.current.applicationContext as SaiApp).mouth
+    var language by remember { mutableStateOf(settings.voiceLanguage) }
+    var status by remember { mutableStateOf(settings.voiceName) }
+    Plate("Voice", 10) {
+        DisplayField(language, { language = it; settings.voiceLanguage = it.trim(); settings.voiceName = ""; status = "" }, hint = "Language: ru-RU, en-US, de-DE")
+        LedButton("Try next voice", Modifier.fillMaxWidth()) { status = mouth.nextVoice() }
+        if (status.isNotEmpty()) BasicText(status, style = Carbon.mono)
     }
 }
 

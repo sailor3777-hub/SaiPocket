@@ -1,7 +1,7 @@
 # SaiPocket
 
 A light Android sibling of SaiHarness: an agent for an OpenAI-compatible server (LM Studio and the like) with files and a shell on the phone.
-Android 11 or newer.
+Android 9 or newer.
 
 - `core/`: the agent in pure Kotlin (agent loop, tool router, LLM client, files, shell jobs, chats). Tested on the PC.
 - `app/`: the Android part (Compose interface, foreground service, encrypted keys).
@@ -32,3 +32,9 @@ Word (.docx) as text; a scanned PDF has no text to give. Excel and the old .doc 
 
 Search needs the user's own SearXNG with `json` in `search.formats` of its `settings.yml`. For an instance behind Cloudflare Access, Setup takes a
 service token (sent as `CF-Access-Client-Id` and `CF-Access-Client-Secret`).
+## Voice
+
+With an empty input the send button is VOICE: a spoken conversation on Android's own recognizer and speech engine (`Ears` and `Mouth` in `Voice.kt`,
+so others can take their place). The answer is said phrase by phrase while it streams (`SpeechText`). Spoken messages carry the mark `[голос]`, the rule
+for them is always in the prompt: the start of the request never changes, and the server keeps its cache. Starting the conversation sends a warm-up
+request with `max_tokens` 1 for the same reason. Approvals stay a button. The conversation ends when the app leaves the screen.

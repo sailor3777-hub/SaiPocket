@@ -42,14 +42,14 @@ abstract class AppTest {
         val view = activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        File("build/shots").apply { mkdirs() }.let { File(it, "$name.png").outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) } }
+        File("build/shots").apply { mkdirs() }.let { File(it, name + (if (android.os.Build.VERSION.SDK_INT == 35) "" else "-api${android.os.Build.VERSION.SDK_INT}") + ".png").outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) } }
     }
 }
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi")
-class ConversationTest : AppTest() {
+open class ConversationTest : AppTest() {
     @Test fun conversationWithApproval() {
         val replies = listOf(
             sse("""{"reasoning_content":"The user wants a script."}""", """{"content":"Сначала создам файл."}""",
@@ -108,7 +108,7 @@ class ConversationTest : AppTest() {
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w360dp-h760dp-xxhdpi")
-class AttachmentTest : AppTest() {
+open class AttachmentTest : AppTest() {
     @Test fun photoFileAndSearch() {
         val app = RuntimeEnvironment.getApplication() as SaiApp
         val engine = app.engine

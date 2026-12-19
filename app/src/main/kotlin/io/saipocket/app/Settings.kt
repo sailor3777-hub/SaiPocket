@@ -62,6 +62,14 @@ class Settings(context: Context) {
         prefs.edit { remove("key_$id") }
     }
 
+    var voiceLanguage: String
+        get() = prefs.getString("voice_language", null) ?: "ru-RU"
+        set(value) = prefs.edit { putString("voice_language", value) }
+
+    var voiceName: String
+        get() = prefs.getString("voice_name", "").orEmpty()
+        set(value) = prefs.edit { putString("voice_name", value) }
+
     var searchUrl: String
         get() = prefs.getString("search_url", "").orEmpty()
         set(value) = prefs.edit { putString("search_url", value) }
