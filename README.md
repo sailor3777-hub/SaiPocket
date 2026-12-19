@@ -38,3 +38,8 @@ With an empty input the send button is VOICE: a spoken conversation on Android's
 so others can take their place). The answer is said phrase by phrase while it streams (`SpeechText`). Spoken messages carry the mark `[голос]`, the rule
 for them is always in the prompt: the start of the request never changes, and the server keeps its cache. Starting the conversation sends a warm-up
 request with `max_tokens` 1 for the same reason. Approvals stay a button. The conversation ends when the app leaves the screen.
+
+## License
+
+**Right to Copy**: like copyright, only the other way round. Copy it, change it, share it, sell it, just keep the author's name.
+The terms are those of the MIT license, see [LICENSE](LICENSE).
